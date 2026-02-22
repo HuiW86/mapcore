@@ -15,4 +15,21 @@ export default defineConfig({
       "@app": resolve(__dirname, "src/app"),
     },
   },
+  build: {
+    lib: {
+      entry: resolve(__dirname, "src/index.ts"),
+      formats: ["es"],
+      fileName: "cesium-map-skeleton",
+    },
+    rollupOptions: {
+      external: [
+        "react",
+        "react-dom",
+        "cesium",
+        "resium",
+        "zustand",
+        "react-router-dom",
+      ],
+    },
+  },
 });

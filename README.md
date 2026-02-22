@@ -9,8 +9,67 @@ Extensible map foundation built with CesiumJS + Resium, supporting inspection/fl
 - **Zustand** for state management
 - **Tailwind CSS** for styling
 - **React Router v6** for routing
+- **Vitest** for unit testing
 
-## Quick Start
+## Library Installation
+
+When consuming as an npm package, install peer dependencies alongside:
+
+```bash
+pnpm add cesium-map-skeleton cesium react react-dom
+```
+
+Peer dependencies:
+- `cesium` >= 1.100.0
+- `react` >= 18.0.0
+- `react-dom` >= 18.0.0
+
+## Basic Usage
+
+```typescript
+import { createMapApp } from "cesium-map-skeleton";
+
+const app = createMapApp();
+
+// Initialize in a React component
+await app.runtime.init(containerElement);
+app.pickService.start();
+
+// Add a layer
+await app.layerService.addLayer({
+  id: "satellite",
+  type: "imagery",
+  visible: true,
+  status: "idle",
+  options: { url: "https://..." },
+});
+
+// Listen to events
+app.eventBus.on("pick.hit", (payload) => {
+  console.log("Picked entity:", payload.id);
+});
+
+// Clean up
+app.destroy();
+```
+
+## Available Services
+
+| Service | Description |
+|---------|-------------|
+| `layerService` | Layer lifecycle management (add, remove, reorder, retry) |
+| `cameraService` | Camera flyTo queue with enqueue/replace/drop policies |
+| `pickService` | Screen-space pick/hover event handling |
+| `interactionBroker` | Priority-based pick event routing to plugins |
+| `trackService` | GPS track replay with play/pause/seek/speed |
+| `coordinateTransformer` | WGS84 / Cartesian3 coordinate conversion |
+| `sceneService` | Scene mode (2D/3D/Columbus) and atmosphere control |
+| `exportService` | Screenshot capture and GeoJSON export |
+| `clusterService` | Entity clustering on data sources |
+
+`SearchService` is provided as an interface (`ISearchService`) with a `TiandituGeocoder` adapter.
+
+## Quick Start (Development)
 
 ```bash
 # Install dependencies
@@ -25,6 +84,9 @@ cp .env.example .env
 # Start development server
 pnpm dev
 
+# Run tests
+pnpm test
+
 # Type check
 pnpm typecheck
 
@@ -37,7 +99,7 @@ pnpm build
 | Variable | Description | Required |
 |----------|-------------|----------|
 | `VITE_CESIUM_ION_TOKEN` | Cesium Ion access token for terrain/imagery | Optional |
-| `VITE_TIANDITU_TOKEN` | Tianditu (天地图) API token | Required for Tianditu layers |
+| `VITE_TIANDITU_TOKEN` | Tianditu API token | Required for Tianditu layers |
 
 ## Project Structure
 
@@ -47,14 +109,17 @@ src/
 │   ├── bootstrap/          # createMapApp() factory
 │   └── routes/             # Route definitions
 ├── core/map/               # Core map abstractions
-│   ├── contracts/          # Interfaces: MapRuntime, LayerContract, PluginContract, EventContract
+│   ├── contracts/          # MapRuntime, LayerContract, PluginContract, EventContract,
+│   │                       # StoreContract, ServiceContracts
 │   ├── runtime/            # CesiumRuntime implementation & React lifecycle hook
-│   ├── services/           # LayerService, CameraService, PickService, TrackService, etc.
+│   ├── services/           # LayerService, CameraService, PickService, TrackService,
+│   │                       # SceneService, ExportService, ClusterService, SearchService
 │   ├── store/              # Zustand mapStore
-│   └── utils/              # DisposeBag, MapEventBus
-├── adapters/cesium/        # Cesium-specific implementations
-│   ├── layers/             # Imagery, Terrain, GeoJSON, 3DTiles controllers
-│   └── datasource/         # GeoJSON & CZML data source adapters
+│   └── utils/              # DisposeBag, MapEventBus, Logger
+├── adapters/               # Platform-specific implementations
+│   ├── cesium/layers/      # Imagery, Terrain, GeoJSON, 3DTiles, CZML controllers
+│   ├── cesium/datasource/  # GeoJSON & CZML data source adapters
+│   └── geocode/            # TiandituGeocoder
 ├── plugins/                # Plugin system
 │   ├── measure/            # Distance & area measurement
 │   ├── draw/               # Point/polyline/polygon drawing
@@ -75,16 +140,9 @@ src/
 | `/inspection` | InspectionMapPage | Tianditu satellite imagery |
 | `/fleet` | FleetMapPage | Tianditu vector tiles |
 
-## Development
+## Documentation
 
-### Adding a New Layer Type
-
-See `docs/layer-guide.md`.
-
-### Adding a New Plugin
-
-See `docs/plugin-guide.md`.
-
-### Architecture Overview
-
-See `docs/architecture.md`.
+- [Architecture Overview](docs/architecture.md)
+- [API Reference](docs/api-reference.md)
+- [Layer Guide](docs/layer-guide.md)
+- [Plugin Guide](docs/plugin-guide.md)

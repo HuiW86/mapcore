@@ -17,13 +17,7 @@ export class CzmlAdapter {
 
   /** Load CZML from URL or array of CZML packets */
   async load(data: string | object[]): Promise<DataSource> {
-    let ds: CzmlDataSource;
-
-    if (typeof data === "string") {
-      ds = await CzmlDataSource.load(data);
-    } else {
-      ds = await CzmlDataSource.load(data);
-    }
+    const ds = await CzmlDataSource.load(data);
 
     this.viewer.dataSources.add(ds);
     this.dataSource = ds;

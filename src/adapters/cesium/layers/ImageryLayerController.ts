@@ -68,6 +68,8 @@ export class ImageryLayerController implements LayerController {
         viewer.imageryLayers.remove(layer, true);
       }
     });
+
+    this.runtime.requestRender();
   }
 
   update(patch: Partial<LayerSpec<ImageryOptions>>): void {

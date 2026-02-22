@@ -1,4 +1,4 @@
-import type { PickConsumer, InteractionBroker } from "../contracts/PluginContract";
+import type { PickConsumer, PickPayload, InteractionBroker } from "../contracts/PluginContract";
 
 /**
  * Dispatches pick events to consumers sorted by descending priority.
@@ -23,12 +23,14 @@ export class InteractionBrokerImpl implements InteractionBroker {
   /**
    * Dispatch a pick payload to consumers in priority order.
    * First consumer returning true stops propagation.
+   * Returns true if any consumer handled the event.
    */
-  dispatch(payload: unknown): void {
+  dispatch(payload: PickPayload): boolean {
     for (const consumer of this.consumers) {
       const consumed = consumer.onPick(payload);
-      if (consumed) break;
+      if (consumed) return true;
     }
+    return false;
   }
 
   dispose(): void {

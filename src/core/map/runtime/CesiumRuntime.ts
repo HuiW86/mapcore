@@ -1,7 +1,6 @@
 import {
   Viewer,
   Ion,
-  ScreenSpaceEventHandler,
 } from "cesium";
 import type { MapRuntime } from "../contracts/MapRuntime";
 import { DisposeBag } from "../utils/disposeBag";
@@ -45,9 +44,6 @@ export class CesiumRuntime implements MapRuntime {
 
     this.viewer = viewer;
 
-    // Track the handler for cleanup
-    const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
-    this.disposeBag.add(() => handler.destroy());
     this.disposeBag.add(() => {
       if (!viewer.isDestroyed()) {
         viewer.destroy();

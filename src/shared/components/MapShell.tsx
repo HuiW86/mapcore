@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, createContext, useContext } from "react";
+import { useEffect, useRef, useState, createContext, useContext } from "react";
 import { createMapApp, type MapApp } from "@app/bootstrap/initMapApp";
 import type { LayerSpec } from "@core/map/contracts/LayerContract";
 
@@ -27,43 +27,55 @@ export function MapShell({ layers, onReady, children }: MapShellProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<MapApp | null>(null);
   const initedRef = useRef(false);
+  const [ready, setReady] = useState(false);
 
-  const init = useCallback(async () => {
+  // Stabilize props via refs to avoid re-init on parent re-render
+  const layersRef = useRef(layers);
+  layersRef.current = layers;
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+
+  useEffect(() => {
     if (initedRef.current || !containerRef.current) return;
     initedRef.current = true;
 
     const app = createMapApp();
     appRef.current = app;
 
-    await app.runtime.init(containerRef.current);
-    app.pickService.start();
+    (async () => {
+      try {
+        await app.runtime.init(containerRef.current!);
+        app.pickService.start();
 
-    // Mount initial layers
-    if (layers) {
-      for (const spec of layers) {
-        await app.layerService.addLayer(spec);
+        // Mount initial layers
+        if (layersRef.current) {
+          for (const spec of layersRef.current) {
+            await app.layerService.addLayer(spec);
+          }
+        }
+
+        setReady(true);
+        onReadyRef.current?.(app);
+      } catch (err) {
+        console.error("MapShell: initialization failed", err);
       }
-    }
+    })();
 
-    onReady?.(app);
-  }, [layers, onReady]);
-
-  useEffect(() => {
-    init();
     return () => {
       if (appRef.current) {
         appRef.current.destroy();
         appRef.current = null;
         initedRef.current = false;
+        setReady(false);
       }
     };
-  }, [init]);
+  }, []);
 
   return (
     <MapAppContext.Provider value={appRef.current}>
       <div className="relative w-full h-full">
         <div ref={containerRef} className="absolute inset-0" />
-        {appRef.current && (
+        {ready && appRef.current && (
           <div className="absolute inset-0 pointer-events-none">
             <div className="pointer-events-auto">{children}</div>
           </div>
