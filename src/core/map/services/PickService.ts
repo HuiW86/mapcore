@@ -8,7 +8,7 @@ import {
 } from "cesium";
 import type { MapRuntime } from "../contracts/MapRuntime";
 import type { MapEvent } from "../contracts/EventContract";
-import type { InteractionBroker } from "../contracts/PluginContract";
+import type { InteractionBroker, PickPayload } from "../contracts/PluginContract";
 import { DisposeBag } from "../utils/disposeBag";
 
 type EmitFn = (event: MapEvent) => void;
@@ -78,9 +78,11 @@ export class PickService {
           lat: CesiumMath.toDegrees(carto.latitude),
         };
 
-        // Try broker first (plugins), then emit globally
-        this.broker.dispatch(payload);
-        this.emit({ type: "pick.hit", payload });
+        // Try broker first (plugins); emit globally only if no plugin consumed it
+        const consumed = this.broker.dispatch(payload);
+        if (!consumed) {
+          this.emit({ type: "pick.hit", payload });
+        }
       }
     } else {
       // Click on empty space
@@ -109,13 +111,16 @@ export class PickService {
       const cartesian = viewer.scene.pickPosition(position);
       if (cartesian) {
         const carto = Cartographic.fromCartesian(cartesian);
-        this.broker.dispatch({
-          type: "hover",
-          id: picked.id.id,
+        const hoverPayload: PickPayload = {
+          id: picked.id.id as string,
           lng: CesiumMath.toDegrees(carto.longitude),
           lat: CesiumMath.toDegrees(carto.latitude),
-        });
+        };
+        this.broker.dispatch(hoverPayload);
+        this.emit({ type: "entity.hover", payload: hoverPayload });
       }
+    } else {
+      this.emit({ type: "entity.hover", payload: null });
     }
   }
 

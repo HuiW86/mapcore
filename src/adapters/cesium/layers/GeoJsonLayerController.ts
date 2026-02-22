@@ -1,13 +1,9 @@
-import {
-  GeoJsonDataSource,
-  PointPrimitiveCollection,
-  Color,
-  Cartesian3,
-  NearFarScalar,
-} from "cesium";
+import { BoundingSphere, Cartesian3 } from "cesium";
+import type { PointPrimitiveCollection, DataSource } from "cesium";
 import type { LayerController, LayerSpec } from "@core/map/contracts/LayerContract";
 import type { MapRuntime } from "@core/map/contracts/MapRuntime";
-import { DisposeBag } from "@core/map/utils/disposeBag";
+import { GeoJsonAdapter } from "../datasource/GeoJsonAdapter";
+import type { GeoJsonStyleOptions } from "../datasource/GeoJsonAdapter";
 
 export interface GeoJsonOptions {
   /** URL or inline GeoJSON data */
@@ -20,6 +16,8 @@ export interface GeoJsonOptions {
   fill?: string;
   /** Stroke width */
   strokeWidth?: number;
+  /** Point size for primitive mode */
+  pointSize?: number;
   /** Point count threshold for automatic PointPrimitiveCollection downgrade */
   primitiveThreshold?: number;
 }
@@ -29,12 +27,13 @@ const DEFAULT_PRIMITIVE_THRESHOLD = 10_000;
 /**
  * GeoJSON layer with automatic degradation to PointPrimitiveCollection
  * for large point datasets (>10k points by default).
+ * Delegates loading to GeoJsonAdapter.
  */
 export class GeoJsonLayerController implements LayerController {
   private runtime: MapRuntime;
-  private dataSource: GeoJsonDataSource | null = null;
+  private adapter: GeoJsonAdapter | null = null;
+  private dataSource: DataSource | null = null;
   private primitives: PointPrimitiveCollection | null = null;
-  private disposeBag = new DisposeBag();
 
   constructor(runtime: MapRuntime) {
     this.runtime = runtime;
@@ -45,91 +44,29 @@ export class GeoJsonLayerController implements LayerController {
     const opts = spec.options;
     const threshold = opts.primitiveThreshold ?? DEFAULT_PRIMITIVE_THRESHOLD;
 
-    // If data is a URL string, fetch it to check point count
-    let geojsonData: object;
-    if (typeof opts.data === "string") {
-      const resp = await fetch(opts.data);
-      geojsonData = await resp.json();
-    } else {
-      geojsonData = opts.data;
+    const style: GeoJsonStyleOptions = {
+      stroke: opts.stroke,
+      fill: opts.fill,
+      strokeWidth: opts.strokeWidth,
+      pointSize: opts.pointSize,
+      clampToGround: opts.clampToGround,
+    };
+
+    this.adapter = new GeoJsonAdapter(viewer);
+    const result = await this.adapter.load(opts.data, style, threshold);
+
+    this.dataSource = result.dataSource ?? null;
+    this.primitives = result.primitives ?? null;
+
+    // Apply initial visibility
+    if (this.dataSource) {
+      this.dataSource.show = spec.visible;
     }
-
-    // Check if dataset is large and point-only → use PrimitiveCollection
-    const isLargePointSet = this.isLargePointDataset(geojsonData, threshold);
-
-    if (isLargePointSet) {
-      await this.mountAsPrimitives(viewer, geojsonData, opts);
-    } else {
-      await this.mountAsDataSource(viewer, geojsonData, opts, spec);
+    if (this.primitives) {
+      this.primitives.show = spec.visible;
     }
 
     this.runtime.requestRender();
-  }
-
-  private async mountAsDataSource(
-    viewer: InstanceType<typeof import("cesium").Viewer>,
-    data: object,
-    opts: GeoJsonOptions,
-    spec: LayerSpec<GeoJsonOptions>,
-  ): Promise<void> {
-    const ds = await GeoJsonDataSource.load(data, {
-      clampToGround: opts.clampToGround ?? true,
-      stroke: opts.stroke ? Color.fromCssColorString(opts.stroke) : undefined,
-      fill: opts.fill ? Color.fromCssColorString(opts.fill) : undefined,
-      strokeWidth: opts.strokeWidth ?? 2,
-    });
-
-    ds.show = spec.visible;
-    viewer.dataSources.add(ds);
-    this.dataSource = ds;
-
-    this.disposeBag.add(() => {
-      if (!viewer.isDestroyed()) {
-        viewer.dataSources.remove(ds, true);
-      }
-    });
-  }
-
-  private async mountAsPrimitives(
-    viewer: InstanceType<typeof import("cesium").Viewer>,
-    data: object,
-    opts: GeoJsonOptions,
-  ): Promise<void> {
-    const collection = new PointPrimitiveCollection();
-    const color = opts.fill
-      ? Color.fromCssColorString(opts.fill)
-      : Color.YELLOW;
-
-    const features = (data as { features?: Array<{ geometry?: { type: string; coordinates: number[] } }> }).features ?? [];
-    for (const feature of features) {
-      const geom = feature.geometry;
-      if (geom?.type === "Point") {
-        const [lng, lat, alt] = geom.coordinates;
-        collection.add({
-          position: Cartesian3.fromDegrees(lng!, lat!, alt ?? 0),
-          color,
-          pixelSize: 6,
-          scaleByDistance: new NearFarScalar(1e3, 1.0, 1e6, 0.3),
-        });
-      }
-    }
-
-    viewer.scene.primitives.add(collection);
-    this.primitives = collection;
-
-    this.disposeBag.add(() => {
-      if (!viewer.isDestroyed()) {
-        viewer.scene.primitives.remove(collection);
-      }
-    });
-  }
-
-  private isLargePointDataset(data: object, threshold: number): boolean {
-    const features = (data as { features?: Array<{ geometry?: { type: string } }> }).features;
-    if (!features) return false;
-    if (features.length < threshold) return false;
-    // Check if all features are points
-    return features.every((f) => f.geometry?.type === "Point");
   }
 
   update(patch: Partial<LayerSpec<GeoJsonOptions>>): void {
@@ -148,11 +85,27 @@ export class GeoJsonLayerController implements LayerController {
     if (this.dataSource) {
       const viewer = this.runtime.getViewer();
       await viewer.flyTo(this.dataSource, { duration });
+    } else if (this.primitives) {
+      const viewer = this.runtime.getViewer();
+      const positions: Cartesian3[] = [];
+      for (let i = 0; i < this.primitives.length; i++) {
+        const p = this.primitives.get(i);
+        if (p.position) {
+          positions.push(p.position as Cartesian3);
+        }
+      }
+      if (positions.length > 0) {
+        const sphere = BoundingSphere.fromPoints(positions);
+        await viewer.camera.flyToBoundingSphere(sphere, { duration });
+      }
     }
   }
 
   unmount(): void {
-    this.disposeBag.dispose();
+    if (this.adapter) {
+      this.adapter.dispose();
+      this.adapter = null;
+    }
     this.dataSource = null;
     this.primitives = null;
   }

@@ -8,10 +8,10 @@ import {
   Cartesian2,
 } from "cesium";
 import type { Viewer } from "cesium";
-import type { MapPlugin, PluginContext, PickConsumer } from "@core/map/contracts/PluginContract";
+import type { MapPlugin, PluginContext, PickConsumer, PickPayload } from "@core/map/contracts/PluginContract";
 import { DisposeBag } from "@core/map/utils/disposeBag";
 
-type DrawMode = "point" | "polyline" | "polygon";
+export type DrawMode = "point" | "polyline" | "polygon";
 
 interface DrawnFeature {
   id: string;
@@ -44,7 +44,7 @@ export class DrawPlugin implements MapPlugin {
     return {
       pluginId: this.id,
       priority: this.priority,
-      onPick: () => true, // Consume picks when active
+      onPick: (_payload: PickPayload) => true, // Consume picks when active
     };
   }
 
@@ -97,7 +97,8 @@ export class DrawPlugin implements MapPlugin {
       ScreenSpaceEventType.RIGHT_CLICK,
     );
 
-    this.disposeBag.add(() => handler.destroy());
+    ctx.broker.register(this.getPickConsumer());
+
     this.disposeBag.add(() => {
       if (!viewer.isDestroyed()) {
         if (this.points) viewer.scene.primitives.remove(this.points);
@@ -107,6 +108,7 @@ export class DrawPlugin implements MapPlugin {
   }
 
   deactivate(): void {
+    this.ctx?.broker.unregister(this.id);
     this.finishCurrentFeature();
     if (this.handler) {
       this.handler.destroy();

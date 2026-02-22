@@ -6,21 +6,36 @@ import { PickService } from "@core/map/services/PickService";
 import { InteractionBrokerImpl } from "@core/map/services/InteractionBroker";
 import { TrackServiceImpl } from "@core/map/services/TrackService";
 import { DefaultCoordinateTransformer } from "@core/map/services/CoordinateTransformer";
+import { SceneServiceImpl } from "@core/map/services/SceneService";
+import { ExportServiceImpl } from "@core/map/services/ExportService";
+import { ClusterServiceImpl } from "@core/map/services/ClusterService";
 import { ImageryLayerController } from "@adapters/cesium/layers/ImageryLayerController";
 import { TerrainLayerController } from "@adapters/cesium/layers/TerrainLayerController";
 import { GeoJsonLayerController } from "@adapters/cesium/layers/GeoJsonLayerController";
 import { TilesetLayerController } from "@adapters/cesium/layers/TilesetLayerController";
-import type { MapPlugin } from "@core/map/contracts/PluginContract";
+import { CzmlLayerController } from "@adapters/cesium/layers/CzmlLayerController";
+import { useMapStore } from "@core/map/store/mapStore";
+import type { MapPlugin, InteractionBroker } from "@core/map/contracts/PluginContract";
+import type { ITrackService } from "@core/map/contracts/ServiceContracts";
+import type { ISceneService } from "@core/map/services/SceneService";
+import type { IExportService } from "@core/map/services/ExportService";
+import type { IClusterService } from "@core/map/services/ClusterService";
+import type { CoordinateTransformer } from "@core/map/services/CoordinateTransformer";
+import type { MapStorePort } from "@core/map/contracts/StoreContract";
+import type { MapRuntime } from "@core/map/contracts/MapRuntime";
 
 export interface MapApp {
-  runtime: CesiumRuntime;
+  runtime: MapRuntime;
   eventBus: MapEventBus;
   layerService: LayerService;
   cameraService: CameraServiceImpl;
   pickService: PickService;
-  interactionBroker: InteractionBrokerImpl;
-  trackService: TrackServiceImpl;
-  coordinateTransformer: DefaultCoordinateTransformer;
+  interactionBroker: InteractionBroker;
+  trackService: ITrackService;
+  coordinateTransformer: CoordinateTransformer;
+  sceneService: ISceneService;
+  exportService: IExportService;
+  clusterService: IClusterService;
   activatePlugin: (plugin: MapPlugin) => void;
   deactivatePlugin: (pluginId: string) => void;
   destroy: () => void;
@@ -35,18 +50,30 @@ export function createMapApp(): MapApp {
   const eventBus = new MapEventBus();
   const emit = eventBus.emit.bind(eventBus);
 
-  const layerService = new LayerService(runtime, emit);
-  const cameraService = new CameraServiceImpl(runtime);
+  // Create MapStorePort adapter wrapping Zustand store
+  const storeAdapter: MapStorePort = {
+    showLayer: (layerId) => useMapStore.getState().showLayer(layerId),
+    hideLayer: (layerId) => useMapStore.getState().hideLayer(layerId),
+    setLayerLoading: (layerId, loading) =>
+      useMapStore.getState().setLayerLoading(layerId, loading),
+  };
+
+  const layerService = new LayerService(runtime, emit, storeAdapter);
+  const cameraService = new CameraServiceImpl(runtime, emit);
   const interactionBroker = new InteractionBrokerImpl();
   const pickService = new PickService(runtime, emit, interactionBroker);
   const trackService = new TrackServiceImpl(runtime, emit);
   const coordinateTransformer = new DefaultCoordinateTransformer();
+  const sceneService = new SceneServiceImpl(runtime);
+  const exportService = new ExportServiceImpl(runtime);
+  const clusterService = new ClusterServiceImpl(runtime);
 
   // Register layer controller factories
   layerService.registerFactory("imagery", (rt) => new ImageryLayerController(rt));
   layerService.registerFactory("terrain", (rt) => new TerrainLayerController(rt));
   layerService.registerFactory("geojson", (rt) => new GeoJsonLayerController(rt));
   layerService.registerFactory("3dtiles", (rt) => new TilesetLayerController(rt));
+  layerService.registerFactory("czml", (rt) => new CzmlLayerController(rt));
 
   // Plugin management
   const activePlugins = new Map<string, MapPlugin>();
@@ -62,7 +89,7 @@ export function createMapApp(): MapApp {
       }
     }
 
-    plugin.activate({ runtime, emit });
+    plugin.activate({ runtime, emit, store: storeAdapter, broker: interactionBroker });
     activePlugins.set(plugin.id, plugin);
   }
 
@@ -97,6 +124,9 @@ export function createMapApp(): MapApp {
     interactionBroker,
     trackService,
     coordinateTransformer,
+    sceneService,
+    exportService,
+    clusterService,
     activatePlugin,
     deactivatePlugin,
     destroy,

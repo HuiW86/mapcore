@@ -12,6 +12,7 @@ import type { Entity } from "cesium";
 import type { MapRuntime } from "../contracts/MapRuntime";
 import type { MapEvent } from "../contracts/EventContract";
 import { DisposeBag } from "../utils/disposeBag";
+import type { ITrackService } from "../contracts/ServiceContracts";
 
 export interface TrackPoint {
   lng: number;
@@ -32,11 +33,13 @@ interface TrackState {
  * Track replay using SampledPositionProperty + Cesium Clock.
  * Avoids React per-frame setState — all animation is Cesium-native.
  */
-export class TrackServiceImpl {
+export class TrackServiceImpl implements ITrackService {
   private runtime: MapRuntime;
   private emit: EmitFn;
   private tracks = new Map<string, TrackState>();
   private disposeBag = new DisposeBag();
+  private playingTrackId: string | null = null;
+  private stopListenerRemove: (() => void) | null = null;
 
   constructor(runtime: MapRuntime, emit: EmitFn) {
     this.runtime = runtime;
@@ -97,6 +100,20 @@ export class TrackServiceImpl {
     const state = this.tracks.get(trackId);
     if (!state) return;
 
+    // Skip if already playing the same track
+    if (this.playingTrackId === trackId) return;
+
+    // Stop previous track if playing a different one
+    if (this.playingTrackId !== null && this.playingTrackId !== trackId) {
+      this.pause(this.playingTrackId);
+    }
+
+    // Clean up old stop listener
+    if (this.stopListenerRemove) {
+      this.stopListenerRemove();
+      this.stopListenerRemove = null;
+    }
+
     const viewer = this.runtime.getViewer();
     const clock = viewer.clock;
 
@@ -112,7 +129,9 @@ export class TrackServiceImpl {
     const removeListener = clock.onStop.addEventListener(() => {
       this.emit({ type: "track.finished", payload: { trackId } });
     });
-    this.disposeBag.add(removeListener);
+    this.stopListenerRemove = removeListener;
+
+    this.playingTrackId = trackId;
 
     // Exit requestRenderMode while animating
     viewer.scene.requestRenderMode = false;
@@ -126,6 +145,14 @@ export class TrackServiceImpl {
     // Re-enable requestRenderMode when paused
     viewer.scene.requestRenderMode = true;
     this.runtime.requestRender();
+
+    if (this.playingTrackId === trackId) {
+      this.playingTrackId = null;
+      if (this.stopListenerRemove) {
+        this.stopListenerRemove();
+        this.stopListenerRemove = null;
+      }
+    }
   }
 
   /** Seek to a specific timestamp */
@@ -149,6 +176,15 @@ export class TrackServiceImpl {
     const state = this.tracks.get(trackId);
     if (!state) return;
 
+    // Clean up stop listener if this track is playing
+    if (this.playingTrackId === trackId) {
+      this.playingTrackId = null;
+      if (this.stopListenerRemove) {
+        this.stopListenerRemove();
+        this.stopListenerRemove = null;
+      }
+    }
+
     const viewer = this.runtime.getViewer();
     viewer.entities.remove(state.entity);
     this.tracks.delete(trackId);
@@ -162,6 +198,11 @@ export class TrackServiceImpl {
   }
 
   dispose(): void {
+    if (this.stopListenerRemove) {
+      this.stopListenerRemove();
+      this.stopListenerRemove = null;
+    }
+    this.playingTrackId = null;
     this.disposeBag.dispose();
     this.tracks.clear();
   }

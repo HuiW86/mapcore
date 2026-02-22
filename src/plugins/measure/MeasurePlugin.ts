@@ -12,10 +12,10 @@ import {
   VerticalOrigin,
   Cartesian2,
 } from "cesium";
-import type { MapPlugin, PluginContext, PickConsumer } from "@core/map/contracts/PluginContract";
+import type { MapPlugin, PluginContext, PickConsumer, PickPayload } from "@core/map/contracts/PluginContract";
 import { DisposeBag } from "@core/map/utils/disposeBag";
 
-type MeasureMode = "distance" | "area";
+export type MeasureMode = "distance" | "area";
 
 /**
  * Measurement plugin using Primitives (not Entity) for performance.
@@ -40,7 +40,7 @@ export class MeasurePlugin implements MapPlugin {
     return {
       pluginId: this.id,
       priority: this.priority,
-      onPick: () => {
+      onPick: (_payload: PickPayload) => {
         // Measure consumes picks when active
         return true;
       },
@@ -92,7 +92,8 @@ export class MeasurePlugin implements MapPlugin {
       ScreenSpaceEventType.RIGHT_CLICK,
     );
 
-    this.disposeBag.add(() => handler.destroy());
+    ctx.broker.register(this.getPickConsumer());
+
     this.disposeBag.add(() => {
       if (!viewer.isDestroyed()) {
         if (this.polylines) viewer.scene.primitives.remove(this.polylines);
@@ -102,6 +103,7 @@ export class MeasurePlugin implements MapPlugin {
   }
 
   deactivate(): void {
+    this.ctx?.broker.unregister(this.id);
     this.clearMeasurements();
     if (this.handler) {
       this.handler.destroy();

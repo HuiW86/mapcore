@@ -42,11 +42,13 @@ export class GeoJsonAdapter {
   async load(
     data: string | object,
     style: GeoJsonStyleOptions = {},
+    threshold = 10_000,
   ): Promise<{ dataSource?: DataSource; primitives?: PointPrimitiveCollection }> {
     let geojson: GeoJsonCollection;
 
     if (typeof data === "string") {
       const resp = await fetch(data);
+      if (!resp.ok) throw new Error(`GeoJSON fetch failed: ${resp.status} ${resp.statusText}`);
       geojson = (await resp.json()) as GeoJsonCollection;
     } else {
       geojson = data as GeoJsonCollection;
@@ -56,7 +58,7 @@ export class GeoJsonAdapter {
 
     // Large point dataset → PrimitiveCollection path
     if (
-      features.length > 10_000 &&
+      features.length > threshold &&
       features.every((f) => f.geometry?.type === "Point")
     ) {
       return { primitives: this.loadAsPrimitives(features, style) };

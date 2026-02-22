@@ -1,7 +1,14 @@
 import type { Viewer } from "cesium";
 import type { MapRuntime } from "../contracts/MapRuntime";
+import type { MapEvent } from "../contracts/EventContract";
+import type { ICameraService } from "../contracts/ServiceContracts";
+
+type EmitFn = (event: MapEvent) => void;
 
 export type FlyToPolicy = "enqueue" | "replace" | "drop";
+
+/** Maximum number of queued flyTo requests before rejection */
+const MAX_QUEUE_SIZE = 50;
 
 interface FlyToRequest {
   target: Parameters<Viewer["camera"]["flyTo"]>[0];
@@ -15,14 +22,16 @@ interface FlyToRequest {
  * - replace: cancel current, clear queue, start new
  * - drop: if camera is busy, silently discard
  */
-export class CameraServiceImpl {
+export class CameraServiceImpl implements ICameraService {
   private runtime: MapRuntime;
+  private emit: EmitFn;
   private queue: FlyToRequest[] = [];
   private flying = false;
   private currentReject: ((reason?: unknown) => void) | null = null;
 
-  constructor(runtime: MapRuntime) {
+  constructor(runtime: MapRuntime, emit: EmitFn) {
     this.runtime = runtime;
+    this.emit = emit;
   }
 
   async flyTo(
@@ -36,6 +45,12 @@ export class CameraServiceImpl {
     if (policy === "replace") {
       this.cancelCurrent("replaced");
       this.clearQueue();
+    }
+
+    if (policy === "enqueue" && this.queue.length >= MAX_QUEUE_SIZE) {
+      return Promise.reject(
+        new Error(`Camera queue full (max ${MAX_QUEUE_SIZE})`),
+      );
     }
 
     return new Promise<void>((resolve, reject) => {
@@ -79,6 +94,7 @@ export class CameraServiceImpl {
       complete: () => {
         this.currentReject = null;
         req.resolve();
+        this.emit({ type: "camera.moveEnd", payload: {} });
         this.runtime.requestRender();
         this.processNext();
       },
