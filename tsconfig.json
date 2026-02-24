@@ -30,7 +30,8 @@
       "@plugins/*": ["src/plugins/*"],
       "@features/*": ["src/features/*"],
       "@shared/*": ["src/shared/*"],
-      "@app/*": ["src/app/*"]
+      "@app/*": ["src/app/*"],
+      "@mapcore/*": ["src/mapcore/*"]
     }
   },
   "include": ["src", "vite-env.d.ts"]

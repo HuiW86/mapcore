@@ -146,3 +146,6 @@ src/
 - [API Reference](docs/api-reference.md)
 - [Layer Guide](docs/layer-guide.md)
 - [Plugin Guide](docs/plugin-guide.md)
+- [Research Report: UAV/Mobile Map Component (2026-02-22)](docs/uav-mobile-map-component-research-2026-02-22.md)
+- [Technical Spec: Map Core](docs/mapcore-technical-spec.md)
+- [Sprint Backlog: Map Core AI Development Plan (10 Weeks)](docs/mapcore-sprint-backlog.md)
