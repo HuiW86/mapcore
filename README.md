@@ -1,30 +1,22 @@
-# CesiumJS + Resium Map Skeleton
+# MapCore
 
-Extensible map foundation built with CesiumJS + Resium, supporting inspection/fleet scenarios with layers, track replay, picking, and plugin-based tools.
+基于 CesiumJS、Resium 和 React 的三维地图底座，为巡检与车队页面提供图层管理、点选交互和轨迹回放。
 
-## Tech Stack
+打开 `/inspection` 查看巡检影像图，打开 `/fleet` 查看车队矢量图。两个页面共享地图服务，业务工具通过插件接入。
 
-- **Vite** + **React 18** + **TypeScript**
-- **CesiumJS** + **Resium** for 3D globe rendering
-- **Zustand** for state management
-- **Tailwind CSS** for styling
-- **React Router v6** for routing
-- **Vitest** for unit testing
+## 本地运行
 
-## Library Installation
-
-When consuming as an npm package, install peer dependencies alongside:
-
-```bash
-pnpm add cesium-map-skeleton cesium react react-dom
+```sh
+pnpm install
+cp .env.example .env
+pnpm dev
 ```
 
-Peer dependencies:
-- `cesium` >= 1.100.0
-- `react` >= 18.0.0
-- `react-dom` >= 18.0.0
+使用天地图图层时填写 `VITE_TIANDITU_TOKEN`。Cesium ion 地形与影像按需配置 `VITE_CESIUM_ION_TOKEN`。开发检查使用 `pnpm typecheck`、`pnpm test` 和 `pnpm build`。
 
-## Basic Usage
+## 将地图接入业务页面
+
+`createMapApp()` 负责组装运行时、服务与事件总线。挂载容器后启动拾取服务，组件卸载时调用 `destroy()`。仓库以源码开发为入口，包清单标记为 `private`。
 
 ```typescript
 import { createMapApp } from "cesium-map-skeleton";
@@ -69,37 +61,6 @@ app.destroy();
 
 `SearchService` is provided as an interface (`ISearchService`) with a `TiandituGeocoder` adapter.
 
-## Quick Start (Development)
-
-```bash
-# Install dependencies
-pnpm install
-
-# Copy environment variables
-cp .env.example .env
-# Edit .env with your tokens:
-# - VITE_CESIUM_ION_TOKEN: Cesium Ion access token
-# - VITE_TIANDITU_TOKEN: Tianditu API token
-
-# Start development server
-pnpm dev
-
-# Run tests
-pnpm test
-
-# Type check
-pnpm typecheck
-
-# Build for production
-pnpm build
-```
-
-## Environment Variables
-
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `VITE_CESIUM_ION_TOKEN` | Cesium Ion access token for terrain/imagery | Optional |
-| `VITE_TIANDITU_TOKEN` | Tianditu API token | Required for Tianditu layers |
 
 ## Project Structure
 
