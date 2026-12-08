@@ -41,27 +41,35 @@ export function MapShell({ layers, onReady, children }: MapShellProps) {
 
     const app = createMapApp();
     appRef.current = app;
+    // Cleanup can run while init is still awaiting (unmount, StrictMode's
+    // mount-unmount-mount). The stale continuation must then stop instead of
+    // starting services on, adding layers to, or announcing a destroyed app.
+    let cancelled = false;
 
     (async () => {
       try {
         await app.runtime.init(containerRef.current!);
+        if (cancelled) return;
         app.pickService.start();
 
         // Mount initial layers
         if (layersRef.current) {
           for (const spec of layersRef.current) {
             await app.layerService.addLayer(spec);
+            if (cancelled) return;
           }
         }
 
         setReady(true);
         onReadyRef.current?.(app);
       } catch (err) {
+        if (cancelled) return;
         console.error("MapShell: initialization failed", err);
       }
     })();
 
     return () => {
+      cancelled = true;
       if (appRef.current) {
         appRef.current.destroy();
         appRef.current = null;
