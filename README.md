@@ -110,3 +110,11 @@ src/
 - [Research Report: UAV/Mobile Map Component (2026-02-22)](docs/uav-mobile-map-component-research-2026-02-22.md)
 - [Technical Spec: Map Core](docs/mapcore-technical-spec.md)
 - [Sprint Backlog: Map Core AI Development Plan (10 Weeks)](docs/mapcore-sprint-backlog.md)
+
+## Author / 作者
+
+**Eric Wang** — [GitHub](https://github.com/HuiW86)
+
+Creator of [SkillNav](https://skillnav.dev), which helps Chinese developers discover, evaluate, and use AI Agent tools. More projects by the author: [skillnav.dev/works](https://skillnav.dev/works).
+
+[SkillNav](https://skillnav.dev) 帮助中文开发者发现、评估和使用 AI Agent 工具。作者的其他作品见 [skillnav.dev/works](https://skillnav.dev/works)。
