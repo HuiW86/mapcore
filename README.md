@@ -72,7 +72,7 @@ src/
 ├── core/map/               # Core map abstractions
 │   ├── contracts/          # MapRuntime, LayerContract, PluginContract, EventContract,
 │   │                       # StoreContract, ServiceContracts
-│   ├── runtime/            # CesiumRuntime implementation & React lifecycle hook
+│   ├── runtime/            # CesiumRuntime implementation
 │   ├── services/           # LayerService, CameraService, PickService, TrackService,
 │   │                       # SceneService, ExportService, ClusterService, SearchService
 │   ├── store/              # Zustand mapStore
@@ -85,6 +85,8 @@ src/
 │   ├── measure/            # Distance & area measurement
 │   ├── draw/               # Point/polyline/polygon drawing
 │   └── replay/             # Track replay wrapper
+├── mapcore/                # Engine-neutral map-core contracts (types only, not wired into the app yet)
+│   └── contracts/          # Engine, provider, coordinate, events, 3D, offline and domain contracts
 ├── features/               # Business pages
 │   ├── inspection/         # Inspection map page
 │   └── fleet/              # Fleet map page
@@ -107,6 +109,7 @@ src/
 - [API Reference](docs/api-reference.md)
 - [Layer Guide](docs/layer-guide.md)
 - [Plugin Guide](docs/plugin-guide.md)
+- [Performance Specification](docs/performance.md)
 - [Research Report: UAV/Mobile Map Component (2026-02-22)](docs/uav-mobile-map-component-research-2026-02-22.md)
 - [Technical Spec: Map Core](docs/mapcore-technical-spec.md)
 - [Sprint Backlog: Map Core AI Development Plan (10 Weeks)](docs/mapcore-sprint-backlog.md)
